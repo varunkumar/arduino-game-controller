@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+  <meta name="robots" content="noindex">
+  <title>Helicopter controller</title>
+  <link rel="stylesheet" href="static/fonts/silkscreen.css">
+  <style>
+    body { margin: 0; background: #333; color: #fff; font-family: SilkScreen, monospace; text-align: center; touch-action: none; user-select: none; -webkit-user-select: none; }
+    main { display: flex; flex-direction: column; gap: 16px; height: 100dvh; padding: 16px; box-sizing: border-box; }
+    input, button { font: inherit; font-size: 18px; padding: 12px; }
+    #thrust { flex: 1; font-size: 32px; background: #555; color: #fff; border: 2px solid #fff; border-radius: 8px; }
+    #thrust.on { background: #c33; }
+  </style>
+</head>
+<body>
+  <main>
+    <form id="join">
+      <input id="token" name="t" placeholder="Host token" autocapitalize="none" autocomplete="off">
+      <button>Connect</button>
+    </form>
+    <div id="status">Enter the token from the game screen.</div>
+    <button id="thrust" type="button">HOLD TO FLY</button>
+    <div>Tilt left or right to move.</div>
+  </main>
+  <script src="static/js/io.js"></script>
+  <script>
+    var socket = io.connect(), token = new URLSearchParams(location.search).get("t") || "";
+    var x = 0, y = 0, sent = "", askedTilt = false;
+    var status = document.getElementById("status"), input = document.getElementById("token"), thrust = document.getElementById("thrust");
+    input.value = token;
+
+    socket.on("controllerReady", function () { status.textContent = "Connected."; });
+    socket.on("declined", function (message) { status.textContent = message; });
+    socket.on("gameOver", function () { status.textContent = "Game over."; });
+
+    function connect() {
+      token = input.value.trim().toLowerCase();
+      if (!token) return;
+      status.textContent = "Connecting...";
+      socket.emit("join", token, true);
+    }
+
+    function send() {
+      var next = x + "," + y;
+      if (next === sent || !token) return;
+      sent = next;
+      socket.emit("gameEvent", token, { type: "joystick", x: x, y: y });
+    }
+
+    function tilt(e) {
+      var angle = (screen.orientation && screen.orientation.angle) || 0;
+      var lean = angle === 90 ? e.beta : angle === 270 ? -e.beta : e.gamma;
+      x = Math.max(-4, Math.min(4, Math.round((lean || 0) / 8)));
+      send();
+    }
+
+    // iOS asks for permission, and only from a tap.
+    function startTilt() {
+      if (askedTilt) return;
+      askedTilt = true;
+      var ask = window.DeviceOrientationEvent && DeviceOrientationEvent.requestPermission;
+      (ask ? DeviceOrientationEvent.requestPermission() : Promise.resolve("granted")).then(function (answer) {
+        if (answer === "granted") window.addEventListener("deviceorientation", tilt);
+      });
+    }
+
+    function press(on) {
+      y = on ? 1 : 0;
+      thrust.classList.toggle("on", on);
+      send();
+    }
+
+    thrust.addEventListener("pointerdown", function (e) { e.preventDefault(); startTilt(); press(true); });
+    ["pointerup", "pointercancel", "pointerleave"].forEach(function (name) { thrust.addEventListener(name, function () { press(false); }); });
+    document.getElementById("join").addEventListener("submit", function (e) { e.preventDefault(); startTilt(); connect(); });
+    if (token) connect();
+  </script>
+</body>
+</html>

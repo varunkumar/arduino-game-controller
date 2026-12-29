@@ -802,7 +802,11 @@ var HELICOPTER = (function() {
       dialog("Waiting for the other player to connect...", true);
 
     var spnToken = document.getElementById("spnToken");
-    spnToken.innerHTML = "<strong>Host token</strong>: " + tkn + "<br/><p style='text-align: right'><img src='https://chart.googleapis.com/chart?cht=qr&chs=100x100&chl=" + document.URL + "|" + tkn + "' /></p>";
+    var link = location.origin + "/controller?t=" + encodeURIComponent(tkn);
+    var qr = qrcode(0, "M");
+    qr.addData(link);
+    qr.make();
+    spnToken.innerHTML = "<strong>Host token</strong>: " + tkn + "<br/><p style='text-align: right'><a href='" + link + "' target='_blank'>" + qr.createImgTag(3, 4) + "</a></p>";
 
     hostToken = tkn;
     drawScore();
@@ -988,7 +992,7 @@ var HELICOPTER = (function() {
 
   function init(wrapper, root, url) {
     if (url != null) {
-      passcode = prompt("Enter the passcode", "heli");
+      passcode = "heli";
 
       var socketParams = {
         "url": url,
